@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phân tích đánh giá của khách hàng trong ngân hàng</title>
+  <style>
+    :root {
+      --bg: #050505;
+      --ink: #111111;
+      --muted: rgba(34, 34, 34, 0.8);
+      --panel: rgba(255, 255, 255, 0.78);
+      --line: rgba(255, 255, 255, 0.18);
+      --accent: #111111;
+      --accent-2: #2f2f2f;
+      --good: #0f0f0f;
+      --bad: #3d3d3d;
+      --warn: #6b6b6b;
+      --shadow: 0 24px 64px rgba(0, 0, 0, 0.32);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+      background: var(--bg);
+      min-height: 100vh;
+      position: relative;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    .video-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: -3;
+      background: #050505;
+    }
+
+    .video-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        linear-gradient(180deg, rgba(0, 0, 0, 0.52) 0%, rgba(0, 0, 0, 0.34) 30%, rgba(0, 0, 0, 0.62) 100%),
+        radial-gradient(circle at top left, rgba(255, 255, 255, 0.14), transparent 28%);
+    }
+
+    .video-corner-mask {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: min(220px, 26vw);
+      height: min(140px, 18vw);
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at top left, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.82) 38%, rgba(0, 0, 0, 0.38) 68%, rgba(0, 0, 0, 0) 100%);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .page {
+      width: min(1120px, calc(100% - 28px));
+      margin: 24px auto 48px;
+      position: relative;
+      z-index: 1;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.55s ease;
+      will-change: opacity;
+    }
+
+    .page.page-ready {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, rgba(255,255,255,0.84), rgba(235,235,235,0.7));
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 28px;
+      padding: 30px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -50px;
+      bottom: -70px;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(17, 17, 17, 0.14), transparent 72%);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(34px, 5vw, 58px);
+      line-height: 0.98;
+      letter-spacing: -0.04em;
+      color: #111111;
+      position: relative;
+      z-index: 1;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    .subtitle {
+      max-width: 820px;
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 18px;
+      position: relative;
+      z-index: 1;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .tag {
+      border-radius: 999px;
+      padding: 9px 14px;
+      border: 1px solid rgba(17, 17, 17, 0.12);
+      background: rgba(17, 17, 17, 0.05);
+      color: var(--accent-2);
+      font-size: 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 18px;
+      margin-top: 20px;
+    }
+
+    .card {
+      grid-column: span 12;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .interactive {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 24px;
+    }
+
+    p, label, th, td, li, a, code {
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    textarea,
+    input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px 18px;
+      font: inherit;
+      color: var(--ink);
+      background: rgba(255,255,255,0.88);
+      outline: none;
+    }
+
+    textarea {
+      min-height: 170px;
+      resize: vertical;
+      margin-top: 8px;
+    }
+
+    input[type="text"] {
+      margin-top: 8px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 13px 20px;
+      font: inherit;
+      cursor: pointer;
+      transition: transform 0.16s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    .primary {
+      background: var(--accent);
+      color: white;
+    }
+
+    .secondary {
+      background: rgba(255, 255, 255, 0.84);
+      color: var(--accent-2);
+      border: 1px solid rgba(17, 17, 17, 0.12);
+    }
+
+    .result-box {
+      min-height: 100%;
+      padding: 20px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.94), rgba(239,239,239,0.82));
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+
+    .result-label {
+      font-size: clamp(28px, 4vw, 42px);
+      line-height: 1;
+      margin: 12px 0 10px;
+      letter-spacing: -0.03em;
+    }
+
+    .good {
+      color: var(--good);
+    }
+
+    .bad {
+      color: var(--bad);
+    }
+
+    .warn {
+      color: var(--warn);
+    }
+
+    .meta {
+      margin-top: 10px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(17, 17, 17, 0.08);
+      font-size: 15px;
+    }
+
+    .tier-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 14px 0 2px;
+    }
+
+    .tier-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.92);
+      cursor: pointer;
+      color: var(--ink);
+    }
+
+    .tier-chip input {
+      margin: 0;
+    }
+
+    .rating-wrap {
+      margin-top: 16px;
+    }
+
+    .star-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .star-btn {
+      min-width: 54px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(17, 17, 17, 0.1);
+      background: rgba(255,255,255,0.92);
+      color: var(--ink);
+      font-size: 20px;
+      line-height: 1;
+      box-shadow: none;
+    }
+
+    .star-btn.active {
+      background: #111111;
+      color: #ffffff;
+      border-color: #111111;
+    }
+
+    .rating-note {
+      margin: 8px 0 0;
+      font-size: 14px;
+    }
+
+    .vip-box {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.9);
+    }
+
+    .vip-box strong {
+      display: block;
+      margin-bottom: 10px;
+      color: var(--ink);
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .examples {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+    }
+
+    .example {
+      padding: 18px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.8);
+    }
+
+    .example small {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+    }
+
+    .example button {
+      width: 100%;
+      text-align: left;
+      border: 1px solid rgba(17, 17, 17, 0.12);
+      background: #ffffff;
+      color: var(--ink);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-top: 8px;
+      box-shadow: none;
+    }
+
+    .half {
+      grid-column: span 6;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .history-pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .history-page-text {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .history-nav {
+      display: flex;
+      gap: 10px;
+    }
+
+    .history-empty,
+    .history-item {
+      padding: 16px 18px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.82);
+    }
+
+    .history-item p,
+    .history-empty p {
+      margin: 0;
+    }
+
+    .history-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+
+    .history-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(17, 17, 17, 0.08);
+      color: var(--accent-2);
+    }
+
+    .history-text {
+      color: var(--ink);
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    .ghost-btn {
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(17, 17, 17, 0.12);
+      background: rgba(255,255,255,0.78);
+      color: var(--ink);
+      box-shadow: none;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    @media (max-width: 900px) {
+      .interactive {
+        grid-template-columns: 1fr;
+      }
+
+      .half {
+        grid-column: span 12;
+      }
+
+      .examples {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .page {
+        width: min(100% - 18px, 1120px);
+        margin: 16px auto 30px;
+      }
+
+      .hero,
+      .card {
+        padding: 20px;
+        border-radius: 20px;
+      }
+
+      .examples {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <video id="backgroundVideo" class="video-bg" autoplay muted playsinline preload="auto">
+    <source src="/assets/background-video" type="video/quicktime" />
+  </video>
+  <div class="video-overlay"></div>
+  <div class="video-corner-mask" aria-hidden="true"></div>
+
+  <main class="page">
+    <section class="hero">
+      <h1>Phân tích đánh giá của<br />khách hàng trong ngân hàng</h1>
+      <p class="subtitle">
+        Nhập một đánh giá của khách hàng về dịch vụ ngân hàng, sau đó hệ thống sẽ phân tích
+        và xác định cảm xúc là tích cực hay tiêu cực.
+      </p>
+    </section>
+
+    <section class="grid">
+      <article class="card interactive">
+        <div>
+          <h2>Nhập đánh giá</h2>
+          <label>Loại khách hàng</label>
+          <div class="tier-row">
+            <label class="tier-chip">
+              <input type="radio" name="customerTier" value="standard" checked />
+              <span>Khách hàng tiêu chuẩn</span>
+            </label>
+            <label class="tier-chip">
+              <input type="radio" name="customerTier" value="vip" />
+              <span>Khách hàng VIP</span>
+            </label>
+          </div>
+
+          <div class="rating-wrap">
+            <label>Mức đánh giá sao</label>
+            <div class="star-row" id="starRow">
+              <button type="button" class="star-btn" data-rating="1" aria-pressed="false">★1</button>
+              <button type="button" class="star-btn" data-rating="2" aria-pressed="false">★2</button>
+              <button type="button" class="star-btn" data-rating="3" aria-pressed="true">★3</button>
+              <button type="button" class="star-btn" data-rating="4" aria-pressed="false">★4</button>
+              <button type="button" class="star-btn" data-rating="5" aria-pressed="false">★5</button>
+            </div>
+            <p class="rating-note" id="ratingNote">Mức hiện tại: 3 sao</p>
+          </div>
+
+          <label for="inputText">Đánh giá cần phân tích</label>
+          <textarea id="inputText" placeholder="Ví dụ: Nhân viên ngân hàng hỗ trợ rất nhanh và nhiệt tình."></textarea>
+
+          <div class="actions">
+            <button id="predictBtn" class="primary">Phân tích ngay</button>
+            <button id="exampleBtn" class="secondary">Thử ví dụ</button>
+          </div>
+        </div>
+
+        <div class="result-box">
+          <p id="resultEngine">Sẵn sàng phân tích</p>
+          <div id="resultLabel" class="result-label">Chưa có kết quả</div>
+          <p id="resultSummary">Nhập đánh giá của khách hàng rồi bấm "Phân tích ngay".</p>
+          <div class="meta">
+            <div id="resultDetail1">Thông tin kết quả sẽ hiện ở đây.</div>
+            <div id="resultDetail2"></div>
+          </div>
+          <div id="vipBox" class="vip-box hidden">
+            <strong>Phản hồi ưu tiên cho khách VIP</strong>
+            <div id="vipPrimary">Nội dung ưu tiên sẽ hiện ở đây.</div>
+            <div id="vipSecondary">Hướng xử lý tiếp theo sẽ hiện ở đây.</div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card half">
+        <div class="section-head">
+          <h2>Ví dụ đánh giá</h2>
+        </div>
+        <div class="examples">
+          <div class="example">
+            <small>Tích cực</small>
+            <button type="button" class="example-fill" data-text="Nhân viên ngân hàng hỗ trợ rất nhanh và nhiệt tình." data-rating="5">
+              Nhân viên ngân hàng hỗ trợ rất nhanh và nhiệt tình.
+            </button>
+          </div>
+          <div class="example">
+            <small>Tiêu cực</small>
+            <button type="button" class="example-fill" data-text="Ứng dụng ngân hàng quá chậm và hay lỗi khi chuyển tiền." data-rating="1">
+              Ứng dụng ngân hàng quá chậm và hay lỗi khi chuyển tiền.
+            </button>
+          </div>
+          <div class="example">
+            <small>Tích cực</small>
+            <button type="button" class="example-fill" data-text="Tôi rất hài lòng vì giao dịch được xử lý nhanh và rõ ràng." data-rating="4">
+              Tôi rất hài lòng vì giao dịch được xử lý nhanh và rõ ràng.
+            </button>
+          </div>
+          <div class="example">
+            <small>Tiêu cực</small>
+            <button type="button" class="example-fill" data-text="Thái độ phục vụ tại quầy giao dịch làm tôi thất vọng." data-rating="2">
+              Thái độ phục vụ tại quầy giao dịch làm tôi thất vọng.
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card half">
+        <div class="section-head">
+          <h2>Lịch sử đánh giá</h2>
+          <button id="clearHistoryBtn" type="button" class="ghost-btn">Xóa lịch sử</button>
+        </div>
+        <div id="historyList" class="history-list">
+          <div class="history-empty">
+            <p>Chưa có lịch sử đánh giá nào.</p>
+          </div>
+        </div>
+        <div id="historyPagination" class="history-pagination hidden">
+          <div id="historyPageText" class="history-page-text">Trang 1 / 1</div>
+          <div class="history-nav">
+            <button id="historyPrevBtn" type="button" class="ghost-btn">Trước</button>
+            <button id="historyNextBtn" type="button" class="ghost-btn">Sau</button>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const HISTORY_PAGE_SIZE = 5;
+    const page = document.querySelector(".page");
+    const inputText = document.getElementById("inputText");
+    const predictBtn = document.getElementById("predictBtn");
+    const exampleBtn = document.getElementById("exampleBtn");
+    const starRow = document.getElementById("starRow");
+    const ratingNote = document.getElementById("ratingNote");
+    const resultEngine = document.getElementById("resultEngine");
+    const resultLabel = document.getElementById("resultLabel");
+    const resultSummary = document.getElementById("resultSummary");
+    const resultDetail1 = document.getElementById("resultDetail1");
+    const resultDetail2 = document.getElementById("resultDetail2");
+    const vipBox = document.getElementById("vipBox");
+    const vipPrimary = document.getElementById("vipPrimary");
+    const vipSecondary = document.getElementById("vipSecondary");
+    const historyList = document.getElementById("historyList");
+    const historyPagination = document.getElementById("historyPagination");
+    const historyPageText = document.getElementById("historyPageText");
+    const historyPrevBtn = document.getElementById("historyPrevBtn");
+    const historyNextBtn = document.getElementById("historyNextBtn");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+    const backgroundVideo = document.getElementById("backgroundVideo");
+    let historyItems = [];
+    let currentHistoryPage = 1;
+    let selectedRating = 3;
+
+    function getCustomerTier() {
+      return document.querySelector('input[name="customerTier"]:checked').value;
+    }
+
+    function formatStars(rating) {
+      return "★".repeat(rating) + "☆".repeat(5 - rating);
+    }
+
+    function setSelectedRating(rating) {
+      selectedRating = Math.min(5, Math.max(1, Number(rating) || 3));
+      document.querySelectorAll(".star-btn").forEach((button) => {
+        const buttonRating = Number(button.dataset.rating || "0");
+        const isActive = buttonRating === selectedRating;
+        button.classList.toggle("active", isActive);
+        button.setAttribute("aria-pressed", String(isActive));
+      });
+      ratingNote.textContent = `Mức hiện tại: ${selectedRating} sao`;
+    }
+
+    function renderHistory() {
+      if (!historyItems.length) {
+        historyList.innerHTML = `
+          <div class="history-empty">
+            <p>Chưa có lịch sử đánh giá nào.</p>
+          </div>
+        `;
+        historyPagination.classList.add("hidden");
+        historyPageText.textContent = "Trang 1 / 1";
+        historyPrevBtn.disabled = true;
+        historyNextBtn.disabled = true;
+        return;
+      }
+
+      const totalPages = Math.max(1, Math.ceil(historyItems.length / HISTORY_PAGE_SIZE));
+      if (currentHistoryPage > totalPages) {
+        currentHistoryPage = totalPages;
+      }
+
+      const startIndex = (currentHistoryPage - 1) * HISTORY_PAGE_SIZE;
+      const visibleItems = historyItems.slice(startIndex, startIndex + HISTORY_PAGE_SIZE);
+
+      historyList.innerHTML = visibleItems.map((item) => `
+        <article class="history-item">
+          <div class="history-meta">
+            <span class="history-badge">${item.sentiment}</span>
+            <span class="history-badge">${item.customerTier}</span>
+            <span class="history-badge">${formatStars(item.rating)}</span>
+            <span class="history-badge">${item.time}</span>
+          </div>
+          <p class="history-text">${item.text}</p>
+        </article>
+      `).join("");
+
+      historyPagination.classList.toggle("hidden", totalPages <= 1);
+      historyPageText.textContent = `Trang ${currentHistoryPage} / ${totalPages}`;
+      historyPrevBtn.disabled = currentHistoryPage === 1;
+      historyNextBtn.disabled = currentHistoryPage === totalPages;
+    }
+
+    function addHistoryItem({ text, rating, sentiment, customerTier }) {
+      const timestamp = new Date().toLocaleString("vi-VN");
+      historyItems.unshift({
+        text,
+        rating,
+        sentiment,
+        customerTier,
+        time: timestamp,
+      });
+      currentHistoryPage = 1;
+      renderHistory();
+    }
+
+    function setResultState({ title, summary, detail1, detail2, sentiment }) {
+      resultEngine.textContent = title;
+      resultLabel.textContent = summary;
+      resultSummary.textContent = detail1;
+      resultDetail1.textContent = detail2[0];
+      resultDetail2.textContent = detail2[1];
+      resultLabel.classList.remove("good", "bad", "warn");
+      if (sentiment === "positive") resultLabel.classList.add("good");
+      if (sentiment === "negative") resultLabel.classList.add("bad");
+      if (!sentiment) resultLabel.classList.add("warn");
+    }
+
+    function hideVipBox() {
+      vipBox.classList.add("hidden");
+      vipPrimary.textContent = "Nội dung ưu tiên sẽ hiện ở đây.";
+      vipSecondary.textContent = "Hướng xử lý tiếp theo sẽ hiện ở đây.";
+    }
+
+    function showVipBox(primaryTitle, primaryText, secondaryTitle, secondaryText) {
+      vipBox.classList.remove("hidden");
+      vipPrimary.textContent = `${primaryTitle}: ${primaryText}`;
+      vipSecondary.textContent = `${secondaryTitle}: ${secondaryText}`;
+    }
+
+    async function loadMeta() {
+      const response = await fetch("/api/meta");
+      const payload = await response.json();
+
+      if (!payload.ollama_available) {
+        hideVipBox();
+        setResultState({
+          title: "Ollama chưa sẵn sàng",
+          summary: "Ngoại tuyến",
+          detail1: payload.status_message,
+          detail2: [
+            "Hãy bật Ollama và đảm bảo model đã được cài.",
+            ""
+          ],
+          sentiment: null
+        });
+      }
+    }
+
+    async function predict() {
+      const text = inputText.value.trim();
+      const customerTier = getCustomerTier();
+
+      if (!text) {
+        hideVipBox();
+        setResultState({
+          title: "Cần nhập dữ liệu",
+          summary: "Bạn chưa nhập đánh giá",
+          detail1: "Hãy nhập nội dung đánh giá của khách hàng rồi thử lại.",
+          detail2: ["", ""],
+          sentiment: null
+        });
+        return;
+      }
+
+      predictBtn.disabled = true;
+      predictBtn.textContent = "Đang phân tích...";
+
+      try {
+        const response = await fetch("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, customer_tier: customerTier })
+        });
+
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload.error || "Could not analyze this sentence.");
+        }
+
+        setResultState({
+          title: "Kết quả phân tích",
+          summary: payload.label === "positive" ? "Tích cực" : "Tiêu cực",
+          detail1: `Nhãn dự đoán: ${payload.label === "positive" ? "Tích cực" : "Tiêu cực"} • Loại khách hàng: ${payload.customer_tier === "vip" ? "VIP" : "Tiêu chuẩn"} • Đánh giá: ${selectedRating} sao`,
+          detail2: [
+            "",
+            ""
+          ],
+          sentiment: payload.label
+        });
+
+        addHistoryItem({
+          text,
+          rating: selectedRating,
+          sentiment: payload.label === "positive" ? "Tích cực" : "Tiêu cực",
+          customerTier: payload.customer_tier === "vip" ? "VIP" : "Tiêu chuẩn",
+        });
+
+        if (payload.customer_tier === "vip") {
+          showVipBox(
+            payload.vip_primary_title || "Xin lỗi",
+            payload.vip_primary_text || "Chúng tôi thành thật xin lỗi quý khách VIP.",
+            payload.vip_secondary_title || "Khắc phục",
+            payload.vip_secondary_text || "Chúng tôi sẽ ưu tiên xử lý trong thời gian sớm nhất."
+          );
+        } else {
+          hideVipBox();
+        }
+      } catch (error) {
+        hideVipBox();
+        setResultState({
+          title: "Có lỗi",
+          summary: "Không thể phân tích",
+          detail1: error.message,
+          detail2: [
+            "Hãy đảm bảo Ollama đang chạy và model đã sẵn sàng.",
+            ""
+          ],
+          sentiment: null
+        });
+      } finally {
+        predictBtn.disabled = false;
+        predictBtn.textContent = "Phân tích ngay";
+      }
+    }
+
+    predictBtn.addEventListener("click", predict);
+    exampleBtn.addEventListener("click", () => {
+      inputText.value = "Nhân viên ngân hàng hỗ trợ rất nhanh và nhiệt tình.";
+      setSelectedRating(5);
+      inputText.focus();
+    });
+
+    starRow.addEventListener("click", (event) => {
+      const target = event.target.closest(".star-btn");
+      if (!target) {
+        return;
+      }
+      setSelectedRating(target.dataset.rating);
+    });
+
+    document.querySelectorAll(".example-fill").forEach((button) => {
+      button.addEventListener("click", () => {
+        inputText.value = button.dataset.text || "";
+        setSelectedRating(button.dataset.rating || 3);
+        inputText.focus();
+      });
+    });
+
+    clearHistoryBtn.addEventListener("click", () => {
+      historyItems = [];
+      currentHistoryPage = 1;
+      renderHistory();
+    });
+
+    historyPrevBtn.addEventListener("click", () => {
+      if (currentHistoryPage > 1) {
+        currentHistoryPage -= 1;
+        renderHistory();
+      }
+    });
+
+    historyNextBtn.addEventListener("click", () => {
+      const totalPages = Math.max(1, Math.ceil(historyItems.length / HISTORY_PAGE_SIZE));
+      if (currentHistoryPage < totalPages) {
+        currentHistoryPage += 1;
+        renderHistory();
+      }
+    });
+
+    if (backgroundVideo) {
+      backgroundVideo.play().catch(() => {});
+      backgroundVideo.addEventListener("ended", () => {
+        const freezeFrame = Math.max((backgroundVideo.duration || 0) - 0.05, 0);
+        backgroundVideo.currentTime = freezeFrame;
+        backgroundVideo.pause();
+      });
+    }
+
+    hideVipBox();
+    setSelectedRating(selectedRating);
+    renderHistory();
+    loadMeta();
+    window.setTimeout(() => {
+      page?.classList.add("page-ready");
+    }, 3000);
+  </script>
+</body>
+</html>
